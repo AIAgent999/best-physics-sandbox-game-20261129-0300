@@ -1,0 +1,308 @@
+// The world: the bodies and joints in play, the score, the three challenges and
+// the rules that turn physics events into game outcomes. The engine (physics.js)
+// moves things; this file decides what a move means.
+import { QUAKE_SECONDS, SCORE, STAR, TARGET_PLATFORM, WORLD } from './config.js';
+import { BALLOON_LIFT, BALLOON_POP_SPEED, MATERIALS, ROCKET_THRUST } from './materials.js';
+import { makeBody, makeJoint } from './physics.js';
+import { spawnConfetti, spawnDust, spawnExhaust, spawnRing, spawnShards, spawnStarBurst } from './particles.js';
+import { createRandom } from './random.js';
+
+export function createWorld(seed) {
+  const rng = createRandom(seed);
+  const world = {
+    rng,
+    seed,
+    time: 0,
+    bodies: [],
+    joints: [],
+    particles: [],
+    score: 0,
+    partsPlaced: 0,
+    bestHeightPx: 0,
+    quakeT: 0,
+    quakeStart: null,
+    quakeDone: false,
+    banners: [],
+    toasts: [],
+    starDone: false,
+    starBurstDone: false,
+    targetsDown: 0,
+    allTargetsDone: false,
+    rocketRideDone: false,
+    ambient: { clouds: [], speckles: [] },
+  };
+  // Fixed ambient decoration, seeded so screenshots are repeatable.
+  for (let i = 0; i < 6; i += 1) {
+    world.ambient.clouds.push({
+      x: rng.range(0, WORLD.width), y: rng.range(50, 260),
+      s: rng.range(0.6, 1.5), v: rng.range(4, 11),
+    });
+  }
+  for (let i = 0; i < 90; i += 1) {
+    world.ambient.speckles.push({ x: rng.range(0, WORLD.width), y: rng.range(WORLD.groundY + 26, WORLD.height), r: rng.range(1, 3) });
+  }
+  resetTargets(world);
+  return world;
+}
+
+/** Five striped pins on the right-hand platform, the knock-down challenge. */
+export function resetTargets(world) {
+  world.bodies = world.bodies.filter((b) => b.tool !== 'target');
+  world.joints = world.joints.filter((j) => j.a.tool !== 'target' && j.b.tool !== 'target');
+  const mat = MATERIALS.target;
+  for (let i = 0; i < 5; i += 1) {
+    const pin = makeBody({
+      kind: 'rect',
+      x: TARGET_PLATFORM.x + 24 + i * 44,
+      y: TARGET_PLATFORM.y - 34,
+      w: 26, h: 68,
+      material: 'target', tool: 'target', seed: world.rng.next(),
+      density: mat.density, restitution: mat.restitution, friction: mat.friction,
+    });
+    world.bodies.push(pin);
+  }
+  world.targetsDown = 0;
+  world.allTargetsDone = false;
+}
+
+export function bodyTop(b) {
+  if (b.kind === 'circle') return b.y - b.r;
+  // The top edge of a rotated rectangle: its half-height projected on the
+  // vertical axis, so a long horizontal beam does not read as sky-high.
+  const c = Math.abs(Math.cos(b.angle));
+  const s = Math.abs(Math.sin(b.angle));
+  return b.y - ((b.h / 2) * c + (b.w / 2) * s);
+}
+
+/** Add one buildable part at a spot. Returns the body, or null at the cap. */
+export function spawnPart(world, tool, x, y, angle, length) {
+  if (world.bodies.length >= 120) {
+    toast(world, 'Part limit reached — erase something first');
+    return null;
+  }
+  const def = partDefinition(tool, x, y, angle, length);
+  if (!def) return null;
+  const body = makeBody(def);
+  world.bodies.push(body);
+  world.partsPlaced += 1;
+  world.score += SCORE.place;
+  return body;
+}
+
+function partDefinition(tool, x, y, angle, length) {
+  const m = MATERIALS;
+  const base = { x, y, angle: angle || 0, seed: Math.random() };
+  switch (tool) {
+    case 'wood':
+      return { ...base, kind: 'rect', w: length || 120, h: 16, material: 'wood', tool: 'wood', density: m.wood.density, restitution: m.wood.restitution, friction: m.wood.friction };
+    case 'stone':
+      return { ...base, kind: 'rect', w: 64, h: 64, material: 'stone', tool: 'stone', density: m.stone.density, restitution: m.stone.restitution, friction: m.stone.friction };
+    case 'steel':
+      return { ...base, kind: 'rect', w: length || 170, h: 13, material: 'steel', tool: 'steel', density: m.steel.density, restitution: m.steel.restitution, friction: m.steel.friction };
+    case 'ball':
+      return { ...base, kind: 'circle', r: 19, material: 'rubber', tool: 'ball', density: m.rubber.density, restitution: m.rubber.restitution, friction: m.rubber.friction };
+    case 'balloon':
+      return { ...base, kind: 'circle', r: 24, material: 'balloon', tool: 'balloon', density: m.balloon.density, restitution: m.balloon.restitution, friction: m.balloon.friction };
+    case 'rocket':
+      return { ...base, kind: 'rect', w: 30, h: 52, material: 'rocket', tool: 'rocket', fuel: 6, density: m.rocket.density, restitution: m.rocket.restitution, friction: m.rocket.friction };
+    case 'wreck':
+      return { ...base, kind: 'circle', r: 34, material: 'wreck', tool: 'wreck', density: m.wreck.density, restitution: m.wreck.restitution, friction: m.wreck.friction };
+    default:
+      return null;
+  }
+}
+
+/** Remove a body and every joint tied to it. */
+export function removeBody(world, body) {
+  world.bodies = world.bodies.filter((b) => b !== body);
+  world.joints = world.joints.filter((j) => j.a !== body && j.b !== body);
+}
+
+/** Tie two bodies with a rope (or a rod) between the two clicked points. */
+export function connectBodies(world, a, ax, ay, b, bx, by, type) {
+  if (world.joints.length >= 60) {
+    toast(world, 'Joint limit reached');
+    return null;
+  }
+  const joint = makeJoint(a, ax, ay, b, bx, by, type || 'rope');
+  world.joints.push(joint);
+  return joint;
+}
+
+export function toast(world, text) {
+  world.toasts.push({ text, t: 2.4 });
+}
+
+export function banner(world, text, sub, dur) {
+  world.banners.push({ text, sub: sub || '', t: dur || 2.6, max: dur || 2.6 });
+}
+
+/** Start the quake: 4 seconds of shaking, then the survival verdict. */
+export function startQuake(world) {
+  if (world.quakeT > 0) return false;
+  const tall = world.bodies.filter((b) => b.tool !== 'target' && bodyTop(b) < 430);
+  world.quakeStart = {
+    tallCount: tall.length,
+    tallIds: new Set(tall.map((b) => b.id)),
+    highestTop: tall.length ? Math.min(...tall.map((b) => bodyTop(b))) : WORLD.groundY,
+  };
+  world.quakeT = QUAKE_SECONDS;
+  banner(world, 'EARTHQUAKE!', 'Hold your tower together…', 1.6);
+  return true;
+}
+
+function checkStar(world) {
+  if (world.starDone) return;
+  for (const b of world.bodies) {
+    if (b.tool === 'target' || b.fixed) continue;
+    const reach = b.kind === 'circle' ? b.r : Math.max(b.w, b.h) / 2;
+    const d = Math.hypot(b.x - STAR.x, b.y - STAR.y);
+    if (d < STAR.r + reach * 0.85) {
+      world.starDone = true;
+      world.score += SCORE.star;
+      spawnStarBurst(world.particles, STAR.x, STAR.y, world.rng);
+      spawnConfetti(world.particles, STAR.x, STAR.y + 40, 90, world.rng);
+      banner(world, 'STAR REACHED!', `+${SCORE.star} — your tower touched the sky`, 3.2);
+      return;
+    }
+  }
+}
+
+function checkTargets(world) {
+  let down = 0;
+  for (const b of world.bodies) {
+    if (b.tool !== 'target') continue;
+    const moved = Math.hypot(b.x - b.startX, b.y - b.startY);
+    const fallen = Math.abs(b.angle) > 0.85 || moved > 130 || b.y > WORLD.groundY - 30;
+    if (fallen) down += 1;
+  }
+  if (down > world.targetsDown) {
+    const fresh = down - world.targetsDown;
+    world.score += SCORE.target * fresh;
+    world.targetsDown = down;
+    if (down === 5 && !world.allTargetsDone) {
+      world.allTargetsDone = true;
+      world.score += SCORE.allTargets;
+      spawnConfetti(world.particles, TARGET_PLATFORM.x + 110, TARGET_PLATFORM.y - 60, 70, world.rng);
+      banner(world, 'ALL TARGETS DOWN!', `+${SCORE.allTargets} bonus`, 3);
+    }
+  }
+}
+
+function finishQuake(world) {
+  const start = world.quakeStart;
+  world.quakeStart = null;
+  if (!start || start.tallCount < 4) {
+    toast(world, 'Quake survived — build a tower over 4 parts tall, then quake it!');
+    return;
+  }
+  let survivors = 0;
+  for (const b of world.bodies) {
+    if (start.tallIds.has(b.id) && bodyTop(b) < 620) survivors += 1;
+  }
+  if (survivors / start.tallCount >= 0.6) {
+    world.quakeDone = true;
+    world.score += SCORE.quake;
+    spawnConfetti(world.particles, 640, 300, 80, world.rng);
+    banner(world, 'QUAKE-PROOF!', `${survivors}/${start.tallCount} parts still standing  +${SCORE.quake}`, 3.2);
+  } else {
+    banner(world, 'IT FELL APART', `${survivors}/${start.tallCount} survived — rebuild stronger`, 3);
+  }
+}
+
+// Game logic runs in two halves around the physics step: beginStep applies the
+// forces (quake shaking, balloon lift, rocket thrust) and returns the extra
+// acceleration the engine must add; endStep turns the engine's impact list into
+// dust, pops and sounds, then checks the challenges and ticks the timers.
+export function beginStep(world, dt) {
+  world.time += dt;
+  // Quake shaking: random sideways shoves while it runs.
+  let extra = null;
+  if (world.quakeT > 0) {
+    world.quakeT -= dt;
+    extra = { x: world.rng.range(-520, 520), y: world.rng.range(-60, 60) };
+    if (world.quakeT <= 0) finishQuake(world);
+  }
+  // Balloons lift, rockets thrust, and fast parts leave a visible trail.
+  for (const b of world.bodies) {
+    if (b.tool === 'balloon' && !b.popped && b.y > 70) {
+      b.vy -= BALLOON_LIFT * dt;
+      b.vx += Math.sin(world.time * 1.7 + b.seed * 9) * 26 * dt;
+    }
+    if (b.tool === 'rocket' && b.fuel > 0) {
+      const nx = -Math.sin(b.angle);
+      const ny = -Math.cos(b.angle);
+      b.vx += nx * ROCKET_THRUST * dt;
+      b.vy += ny * ROCKET_THRUST * dt;
+      b.fuel -= dt;
+      spawnExhaust(world.particles, b.x - nx * 30, b.y - ny * 30, 0, 0, world.rng);
+      if (b.y < 420 && !world.rocketRideDone) {
+        world.rocketRideDone = true;
+        world.score += SCORE.rocketRide;
+        banner(world, 'ROCKET RIDE!', `A rocket flew past the clouds  +${SCORE.rocketRide}`, 2.6);
+      }
+    }
+    const speed = Math.hypot(b.vx, b.vy);
+    if (speed > 420 && (b.tool === 'ball' || b.tool === 'wreck' || b.tool === 'rocket')) {
+      b.trailClock += dt;
+      if (b.trailClock > 0.03) {
+        b.trailClock = 0;
+        b.trail.push({ x: b.x, y: b.y, life: 0.35 });
+        if (b.trail.length > 26) b.trail.shift();
+      }
+    }
+    for (let i = b.trail.length - 1; i >= 0; i -= 1) {
+      b.trail[i].life -= dt;
+      if (b.trail[i].life <= 0) b.trail.splice(i, 1);
+    }
+  }
+  return extra;
+}
+
+export function endStep(world, dt, events, audio) {
+  // Hard impacts: dust, shards, sound, and balloons that hit too hard pop.
+  for (const e of events) {
+    const hard = e.speed > 260;
+    if (e.a && e.a.tool === 'balloon' && e.speed > BALLOON_POP_SPEED) {
+      const popped = e.a;
+      popped.popped = true;
+      spawnShards(world.particles, popped.x, popped.y, 14, '#e84a7a', world.rng);
+      spawnRing(world.particles, popped.x, popped.y, '#f77ba1');
+      removeBody(world, popped);
+      if (audio) audio.pop();
+      continue;
+    }
+    if (hard) {
+      spawnDust(world.particles, e.x, e.y, e.speed > 480 ? 10 : 5, world.rng);
+      if (e.speed > 520) spawnRing(world.particles, e.x, e.y, 'rgba(255,255,255,0.8)');
+      if (audio) audio.thud(Math.min(1, e.speed / 700));
+    }
+    if (e.a && e.b && e.speed > 420 && (e.a.tool === 'wood' || e.b.tool === 'wood')) {
+      spawnShards(world.particles, e.x, e.y, 6, '#b07a3e', world.rng);
+      if (audio) audio.crack();
+    }
+  }
+  // Track the tallest thing the player has built, for the height meter.
+  let top = WORLD.groundY;
+  for (const b of world.bodies) {
+    if (b.tool === 'target') continue;
+    top = Math.min(top, bodyTop(b));
+  }
+  world.bestHeightPx = Math.max(world.bestHeightPx, WORLD.groundY - top);
+  checkStar(world);
+  checkTargets(world);
+  // Banner and toast timers.
+  for (let i = world.banners.length - 1; i >= 0; i -= 1) {
+    world.banners[i].t -= dt;
+    if (world.banners[i].t <= 0) world.banners.splice(i, 1);
+  }
+  for (let i = world.toasts.length - 1; i >= 0; i -= 1) {
+    world.toasts[i].t -= dt;
+    if (world.toasts[i].t <= 0) world.toasts.splice(i, 1);
+  }
+  // Clouds drift; a cloud that leaves the right edge comes back on the left.
+  for (const c of world.ambient.clouds) {
+    c.x += c.v * dt;
+    if (c.x > WORLD.width + 140) c.x = -140;
+  }
+}
