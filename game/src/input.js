@@ -4,7 +4,7 @@
 // one where clicked; the hand grabs a body with a spring and flicks it on release;
 // the rope tool ties the two bodies you click, in order.
 import { WORLD } from './config.js';
-import { connectBodies, removeBody, spawnPart, startQuake } from './world.js';
+import { connectBodies, removeBody, spawnPart, startQuake, togglePin } from './world.js';
 import { SPAWN_TOOLS, toolById, toolByKey } from './tools.js';
 
 const TOOLBAR_RIGHT = 108;
@@ -19,6 +19,7 @@ export function createInput(canvas, world, hooks) {
     grab: null,
     ropeFirst: null,
     ropeFirstPoint: null,
+    linkType: 'rope',
     hover: null,
   };
 
@@ -45,13 +46,13 @@ export function createInput(canvas, world, hooks) {
   }
 
   function toolbarToolAt(p) {
-    // Buttons are 76 wide, 58 tall, stacked from y = 88 with a 8 gap.
+    // Buttons are 76 wide, 52 tall, stacked from y = 88 with a 6 gap.
     if (p.x < 16 || p.x > 92) return null;
-    const index = Math.floor((p.y - 88) / 66);
-    if (index < 0 || index >= 10) return null;
-    const top = 88 + index * 66;
-    if (p.y < top || p.y > top + 58) return null;
-    return ['wood', 'stone', 'steel', 'ball', 'balloon', 'rocket', 'rope', 'wreck', 'hand', 'erase'][index];
+    const index = Math.floor((p.y - 88) / 58);
+    if (index < 0 || index >= 12) return null;
+    const top = 88 + index * 58;
+    if (p.y < top || p.y > top + 52) return null;
+    return ['wood', 'stone', 'steel', 'ball', 'balloon', 'rocket', 'rope', 'rod', 'wreck', 'pin', 'hand', 'erase'][index];
   }
 
   function bodyAt(p, radius) {
@@ -137,16 +138,22 @@ export function createInput(canvas, world, hooks) {
       if (b && b.tool !== 'target') removeBody(world, b);
       return;
     }
-    if (input.tool === 'rope') {
+    if (input.tool === 'pin') {
+      const b = bodyAt(p, 60);
+      if (b && !b.fixed) togglePin(world, b, p.x, p.y);
+      return;
+    }
+    if (input.tool === 'rope' || input.tool === 'rod') {
       const b = bodyAt(p, 60);
       if (!b) { input.ropeFirst = null; return; }
       if (!input.ropeFirst) {
         input.ropeFirst = b;
         input.ropeFirstPoint = localPoint(b, p);
+        input.linkType = input.tool;
         return;
       }
       const local = localPoint(b, p);
-      connectBodies(world, input.ropeFirst, input.ropeFirstPoint.x, input.ropeFirstPoint.y, b, local.x, local.y, 'rope');
+      connectBodies(world, input.ropeFirst, input.ropeFirstPoint.x, input.ropeFirstPoint.y, b, local.x, local.y, input.linkType);
       input.ropeFirst = null;
       return;
     }

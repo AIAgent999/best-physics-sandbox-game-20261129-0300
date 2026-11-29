@@ -48,7 +48,8 @@ export function createWorld(seed) {
 /** Five striped pins on the right-hand platform, the knock-down challenge. */
 export function resetTargets(world) {
   world.bodies = world.bodies.filter((b) => b.tool !== 'target');
-  world.joints = world.joints.filter((j) => j.a.tool !== 'target' && j.b.tool !== 'target');
+  // A pin joint's sky end is null, so guard the anchor before reading its tool.
+  world.joints = world.joints.filter((j) => (!j.a || j.a.tool !== 'target') && (!j.b || j.b.tool !== 'target'));
   const mat = MATERIALS.target;
   for (let i = 0; i < 5; i += 1) {
     const pin = makeBody({
@@ -80,7 +81,10 @@ export function spawnPart(world, tool, x, y, angle, length) {
     toast(world, 'Part limit reached — erase something first');
     return null;
   }
-  const def = partDefinition(tool, x, y, angle, length);
+  // The seed comes from the world's seeded RNG, never Math.random: the same
+  // seed replays the same speckles and the same balloon sway, so a screenshot
+  // scene renders byte-identical every run.
+  const def = partDefinition(tool, x, y, angle, length, world.rng.next());
   if (!def) return null;
   const body = makeBody(def);
   world.bodies.push(body);
@@ -89,9 +93,9 @@ export function spawnPart(world, tool, x, y, angle, length) {
   return body;
 }
 
-function partDefinition(tool, x, y, angle, length) {
+function partDefinition(tool, x, y, angle, length, seed) {
   const m = MATERIALS;
-  const base = { x, y, angle: angle || 0, seed: Math.random() };
+  const base = { x, y, angle: angle || 0, seed };
   switch (tool) {
     case 'wood':
       return { ...base, kind: 'rect', w: length || 120, h: 16, material: 'wood', tool: 'wood', density: m.wood.density, restitution: m.wood.restitution, friction: m.wood.friction };
@@ -127,6 +131,38 @@ export function connectBodies(world, a, ax, ay, b, bx, by, type) {
   const joint = makeJoint(a, ax, ay, b, bx, by, type || 'rope');
   world.joints.push(joint);
   return joint;
+}
+
+/**
+ * Pin a body to one fixed point in the sky: a rigid joint from that world
+ * point to the clicked spot on the body, so it hangs and swings from it.
+ * Clicking a pinned body again pulls its pins out. Returns true when a pin
+ * was added, false when pins were removed (or there was nothing to pin).
+ */
+export function togglePin(world, body, x, y) {
+  const pinned = world.joints.filter((j) => j.type === 'pin' && j.b === body);
+  if (pinned.length > 0) {
+    world.joints = world.joints.filter((j) => !(j.type === 'pin' && j.b === body));
+    return false;
+  }
+  if (world.joints.length >= 60) {
+    toast(world, 'Joint limit reached');
+    return false;
+  }
+  const local = localPoint(body, x, y);
+  // A joint whose first end is the sky itself: makeJoint reads a null body
+  // as a fixed world point, and the solver treats it as infinite mass.
+  const joint = makeJoint(null, x, y, body, local.x, local.y, 'pin');
+  world.joints.push(joint);
+  return true;
+}
+
+function localPoint(body, x, y) {
+  const c = Math.cos(-body.angle);
+  const s = Math.sin(-body.angle);
+  const dx = x - body.x;
+  const dy = y - body.y;
+  return { x: dx * c - dy * s, y: dx * s + dy * c };
 }
 
 export function toast(world, text) {

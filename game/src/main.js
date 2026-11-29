@@ -52,7 +52,7 @@ function runShot(name) {
   });
   let painted = 0;
   function paint() {
-    renderer.draw(world, scene.screen, { tool: 'wood', mouse: { x: -100, y: -100, down: false }, ghostAngle: 0, grab: null, ropeFirst: null }, soundOn);
+    renderer.draw(world, scene.screen, { tool: scene.tool || 'wood', mouse: { x: -100, y: -100, down: false }, ghostAngle: 0, grab: null, ropeFirst: null }, soundOn);
     painted += 1;
     if (painted < 2) requestAnimationFrame(paint);
     else window.__shotReady = true;

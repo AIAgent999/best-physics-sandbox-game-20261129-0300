@@ -9,9 +9,11 @@ export const TOOLS = [
   { id: 'balloon', key: '5', name: 'Balloon', hint: 'Click to release a balloon — it lifts what it is tied to' },
   { id: 'rocket', key: '6', name: 'Rocket', hint: 'Click to place a rocket — it fires upward on its own' },
   { id: 'rope', key: '7', name: 'Rope', hint: 'Click two parts to tie them with a rope' },
-  { id: 'wreck', key: '8', name: 'Wrecking ball', hint: 'Click to drop a heavy wrecking ball' },
-  { id: 'hand', key: '9', name: 'Hand', hint: 'Drag parts around — let go with a flick to throw' },
-  { id: 'erase', key: '0', name: 'Erase', hint: 'Click a part to remove it (targets stay)' },
+  { id: 'rod', key: '8', name: 'Rigid rod', hint: 'Click two parts to bolt them with a rigid rod — trusses and vehicles hold their shape' },
+  { id: 'wreck', key: '9', name: 'Wrecking ball', hint: 'Click to drop a heavy wrecking ball' },
+  { id: 'pin', key: 'P', name: 'Pin', hint: 'Click a part to pin it to the sky — click again to unpin; hang bridges, cranes and swings' },
+  { id: 'hand', key: '0', name: 'Hand', hint: 'Drag parts around — let go with a flick to throw' },
+  { id: 'erase', key: 'E', name: 'Erase', hint: 'Click a part to remove it (targets stay)' },
 ];
 
 export const SPAWN_TOOLS = new Set(['wood', 'stone', 'steel', 'ball', 'balloon', 'rocket', 'wreck']);
@@ -21,5 +23,8 @@ export function toolById(id) {
 }
 
 export function toolByKey(key) {
-  return TOOLS.find((t) => t.key === key) || null;
+  // Letter keys match either case: the toolbar shows 'P' and 'E', and a
+  // player pressing them without Shift still gets the tool.
+  const lower = String(key).toLowerCase();
+  return TOOLS.find((t) => t.key.toLowerCase() === lower) || null;
 }

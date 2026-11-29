@@ -11,8 +11,6 @@ import { TOOLS, toolById } from './tools.js';
 export const SCREEN_TITLE = 'title';
 export const SCREEN_PLAY = 'play';
 
-const TOOL_NAMES = ['wood', 'stone', 'steel', 'ball', 'balloon', 'rocket', 'rope', 'wreck', 'hand', 'erase'];
-
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
   canvas.width = WORLD.width;
@@ -128,10 +126,13 @@ export function createRenderer(canvas) {
     ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
-    ctx.fillStyle = world.starDone ? '#2e7d32' : '#5a4632';
+    // Once the star is reached the banner says so; the label would sit
+    // half-hidden behind it, so it only shows while the goal is open.
+    if (world.starDone) return;
+    ctx.fillStyle = '#5a4632';
     ctx.font = 'bold 13px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(world.starDone ? 'STAR REACHED!' : 'REACH THE STAR', STAR.x, STAR.y + r + 20);
+    ctx.fillText('REACH THE STAR', STAR.x, STAR.y + r + 20);
   }
 
   function drawTargetPlatform(world) {
@@ -384,6 +385,24 @@ export function createRenderer(canvas) {
         ctx.lineTo(pb.x, pb.y);
         ctx.stroke();
       }
+      if (j.type === 'pin') {
+        // The sky end of a pin is a nail in the air: a gold ring around a
+        // dark bolt, so the player can see what holds the part up.
+        ctx.fillStyle = '#2c2f34';
+        ctx.beginPath();
+        ctx.arc(pa.x, pa.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffd94d';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(pa.x, pa.y, 8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#2c2f34';
+        ctx.beginPath();
+        ctx.arc(pb.x, pb.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
       ctx.fillStyle = '#2c2f34';
       for (const p of [pa, pb]) {
         ctx.beginPath();
@@ -510,6 +529,37 @@ export function createRenderer(canvas) {
         ctx.quadraticCurveTo(0, 14, 20, -12);
         ctx.stroke();
         break;
+      case 'rod':
+        // A rigid steel bar with a bolt at each end.
+        ctx.fillStyle = '#a7b2bf';
+        ctx.strokeStyle = '#4c545e';
+        ctx.fillRect(-22, -4, 44, 8);
+        ctx.strokeRect(-22, -4, 44, 8);
+        ctx.fillStyle = '#4c545e';
+        for (const x of [-16, 16]) {
+          ctx.beginPath();
+          ctx.arc(x, 0, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        break;
+      case 'pin':
+        // A thumbtack: a gold ring nailed into the sky, pin pointing down.
+        ctx.strokeStyle = '#ffd94d';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, -8, 8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#2c2f34';
+        ctx.beginPath();
+        ctx.arc(0, -8, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#2c2f34';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, 18);
+        ctx.stroke();
+        break;
       case 'wreck':
         ctx.fillStyle = '#3c4148';
         ctx.beginPath();
@@ -549,36 +599,36 @@ export function createRenderer(canvas) {
 
   function drawToolbar(input) {
     ctx.fillStyle = 'rgba(20, 28, 40, 0.82)';
-    roundRect(8, 64, 92, 712, 12);
+    roundRect(8, 64, 92, 728, 12);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 12px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('BUILD', 54, 80);
     TOOLS.forEach((tool, i) => {
-      const y = 88 + i * 66;
+      const y = 88 + i * 58;
       const selected = input.tool === tool.id;
       ctx.fillStyle = selected ? '#ffd94d' : 'rgba(255,255,255,0.10)';
-      roundRect(16, y, 76, 58, 9);
+      roundRect(16, y, 76, 52, 9);
       ctx.fill();
       if (selected) {
         ctx.strokeStyle = '#fff3b0';
         ctx.lineWidth = 2;
         ctx.stroke();
       }
-      drawToolIcon(tool.id, 54, y + 22);
+      drawToolIcon(tool.id, 54, y + 20);
       ctx.fillStyle = selected ? '#1c2433' : '#e8ecf2';
       ctx.font = 'bold 10px sans-serif';
-      ctx.fillText(tool.name, 54, y + 50);
+      ctx.fillText(tool.name, 54, y + 44);
       ctx.fillStyle = 'rgba(255,255,255,0.55)';
       ctx.font = '10px sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText(tool.key, 20, y + 13);
+      ctx.fillText(tool.key, 20, y + 12);
       ctx.textAlign = 'center';
     });
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
     ctx.font = '10px sans-serif';
-    ctx.fillText('R rotate · Q quake', 54, 762);
+    ctx.fillText('R rotate · Q quake', 54, 788);
   }
 
   function drawHud(world, input, soundOn) {
@@ -635,7 +685,7 @@ export function createRenderer(canvas) {
   function drawGhost(world, input) {
     const p = input.mouse;
     if (p.x < 108 || p.y < 56) return;
-    if (input.tool === 'rope' && input.ropeFirst) {
+    if ((input.tool === 'rope' || input.tool === 'rod') && input.ropeFirst) {
       const a = input.ropeFirst;
       ctx.strokeStyle = 'rgba(255, 217, 77, 0.9)';
       ctx.lineWidth = 2;
@@ -647,7 +697,7 @@ export function createRenderer(canvas) {
       ctx.setLineDash([]);
       return;
     }
-    if (input.tool === 'hand' || input.tool === 'erase' || input.tool === 'rope') return;
+    if (input.tool === 'hand' || input.tool === 'erase' || input.tool === 'rope' || input.tool === 'rod' || input.tool === 'pin') return;
     ctx.save();
     ctx.globalAlpha = 0.55;
     ctx.translate(p.x, p.y);
@@ -678,7 +728,13 @@ export function createRenderer(canvas) {
       ctx.scale(scale, scale);
       ctx.globalAlpha = Math.min(1, b.t / 0.5);
       ctx.fillStyle = 'rgba(20, 28, 40, 0.85)';
-      const w = ctx.measureText(b.text).width + 60;
+      // The box fits the wider of the title and the subtitle: a long
+      // subtitle used to spill past the box's edge.
+      ctx.font = 'bold 26px sans-serif';
+      const titleW = ctx.measureText(b.text).width;
+      ctx.font = '14px sans-serif';
+      const subW = b.sub ? ctx.measureText(b.sub).width : 0;
+      const w = Math.max(titleW, subW) + 60;
       roundRect(-w / 2, -30, w, 62, 14);
       ctx.fill();
       ctx.fillStyle = '#ffd94d';
@@ -733,7 +789,8 @@ export function createRenderer(canvas) {
     ctx.font = '17px sans-serif';
     const lines = [
       'Pick a part from the toolbar, drag it into the sky, tie it with rope,',
-      'then grab it with the hand and throw it — or shake it apart with a quake.',
+      'bolt it rigid with rods, or pin it to the air — then grab it with the',
+      'hand and throw it, or shake it apart with a quake.',
       '',
       '★  Touch the star with your tower      ◎  Knock down all 5 targets',
       '⚡  Build tall, then survive the quake',
