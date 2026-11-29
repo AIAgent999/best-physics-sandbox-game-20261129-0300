@@ -10,13 +10,13 @@ An entry for the [make.fun best physics sandbox game bounty](https://make.fun/bo
 
 Skywright is a 2D physics sandbox you play with keyboard and mouse. Build towers,
 vehicles and contraptions from wood planks, stone blocks, steel beams, bouncy balls,
-balloons, rockets, rope, rigid rods and sky-pins — then put them to the test.
+balloons, rockets, timed bombs, rope, rigid rods and sky-pins — then put them to the test.
 
 - **Build**: pick a part from the toolbar, click to place it, drag to aim. Tie parts
   together with rope joints, bolt them rigid with rods, or pin a part to the sky
   and hang things from it; launch builds with rockets and balloons.
-- **Break**: grab any part, fling it across the scene, fire the wrecking ball, or hit
-  Q to shake the whole world with an earthquake.
+- **Break**: grab any part, fling it across the scene, fire the wrecking ball, light
+  a timed bomb to blast a structure apart, or hit Q to shake the whole world with an earthquake.
 - **Goals**: build high enough to touch the star, knock down all five targets, and
   keep your structure standing through the quake. Score, progress and a results
   screen track how your build holds up — collapse it and build it better.

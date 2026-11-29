@@ -48,6 +48,33 @@ export function spawnExhaust(list, x, y, vx, vy, rng) {
   });
 }
 
+/** A bomb's fireball: big hot flame particles bursting out in all directions. */
+export function spawnFireball(list, x, y, count, rng) {
+  for (let i = 0; i < count; i += 1) {
+    const a = rng.range(0, Math.PI * 2);
+    const sp = rng.range(60, 420);
+    push(list, {
+      kind: 'flame', x: x + rng.range(-8, 8), y: y + rng.range(-8, 8),
+      vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 90,
+      life: rng.range(0.35, 0.8), maxLife: 0.8, size: rng.range(9, 20),
+      color: rng.pick(['#ffb347', '#ff7b2e', '#ffe066', '#ff5a2e', '#ff3d00']),
+    });
+  }
+}
+
+/** Grey blast smoke: slow, heavy puffs that drift up after the fireball. */
+export function spawnSmoke(list, x, y, count, rng) {
+  for (let i = 0; i < count; i += 1) {
+    const a = rng.range(-Math.PI, 0);
+    const sp = rng.range(20, 120);
+    push(list, {
+      kind: 'dust', x, y: y - 2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 70,
+      life: rng.range(0.7, 1.4), maxLife: 1.4, size: rng.range(7, 14),
+      color: rng.pick(['#5a5a5a', '#777777', '#444444', '#8a8a8a']),
+    });
+  }
+}
+
 export function spawnTrailDot(list, x, y, color) {
   push(list, {
     kind: 'trail', x, y, vx: 0, vy: 0, life: 0.4, maxLife: 0.4,

@@ -124,12 +124,17 @@ export function stageShot(name, world, advance) {
 
   if (name === 'collapse') {
     // A cross-braced truss tower with a wrecking ball already swinging into
-    // it, and one target pin knocked flying: demolition mid-swing, dust in
-    // the air, the tower leaning on its rods.
+    // it, a bomb on the footing about to blow, and one target pin knocked
+    // flying: demolition mid-swing, fireball and debris in the air, the
+    // tower leaning on its rods. The bomb's fuse is set to blow a little
+    // past halfway through the staged steps, so the frame catches the blast
+    // ring and the fireball's embers while the tower is still falling.
     trussTower(world, 420, WORLD.groundY - 20, 3);
     const wreck = spawnPart(world, 'wreck', 150, 430, 0, 0);
     wreck.vx = 580;
     wreck.vy = -70;
+    const bomb = spawnPart(world, 'bomb', 315, 654, 0, 0);
+    if (bomb) bomb.fuse = 0.55;
     const ball = spawnPart(world, 'ball', 950, 260, 0, 0);
     ball.vx = -300;
     ball.vy = -160;
@@ -140,7 +145,7 @@ export function stageShot(name, world, advance) {
       pin.av = 2.4;
     }
     for (let i = 0; i < 52; i += 1) advance(STEP);
-    return { screen: SCREEN_PLAY, tool: 'wreck' };
+    return { screen: SCREEN_PLAY, tool: 'bomb' };
   }
 
   if (name === 'flight') {
@@ -183,14 +188,16 @@ export function stageShot(name, world, advance) {
   }
 
   // Cover: the whole game in one frame. A cross-braced truss tower of stone,
-  // wood and steel left of centre, a wrecking ball pinned to the sky and
-  // swinging beside it (kept clear of the tower, so the tower stands
-  // straight), a rocket flyer climbing in open sky on the right with flame,
-  // a balloon rising toward the star, and balls arcing with trails.
+  // wood and steel left of centre, a bomb with its fuse burning on the tower's
+  // footing, a wrecking ball pinned to the sky and swinging beside it (kept
+  // clear of the tower, so the tower stands straight), a rocket flyer climbing
+  // in open sky on the right with flame, a balloon rising toward the star,
+  // and balls arcing with trails.
   trussTower(world, 520, WORLD.groundY - 20, 3);
   const wreck = spawnPart(world, 'wreck', 280, 440, 0, 0);
   connectBodies(world, null, 280, 160, wreck, 0, 0, 'pin');
   wreck.vx = 150;
+  spawnPart(world, 'bomb', 412, 654, 0, 0);
   flyer(world, 880, 600, -0.1);
   const balloon = spawnPart(world, 'balloon', 780, 420, 0, 0);
   balloon.vy = -20;

@@ -11,12 +11,13 @@ export const TOOLS = [
   { id: 'rope', key: '7', name: 'Rope', hint: 'Click two parts to tie them with a rope' },
   { id: 'rod', key: '8', name: 'Rigid rod', hint: 'Click two parts to bolt them with a rigid rod — trusses and vehicles hold their shape' },
   { id: 'wreck', key: '9', name: 'Wrecking ball', hint: 'Click to drop a heavy wrecking ball' },
+  { id: 'bomb', key: 'B', name: 'Bomb', hint: 'Click to place a bomb — it blows after a short fuse, or on a hard hit' },
   { id: 'pin', key: 'P', name: 'Pin', hint: 'Click a part to pin it to the sky — click again to unpin; hang bridges, cranes and swings' },
   { id: 'hand', key: '0', name: 'Hand', hint: 'Drag parts around — let go with a flick to throw' },
   { id: 'erase', key: 'E', name: 'Erase', hint: 'Click a part to remove it (targets stay)' },
 ];
 
-export const SPAWN_TOOLS = new Set(['wood', 'stone', 'steel', 'ball', 'balloon', 'rocket', 'wreck']);
+export const SPAWN_TOOLS = new Set(['wood', 'stone', 'steel', 'ball', 'balloon', 'rocket', 'wreck', 'bomb']);
 
 export function toolById(id) {
   return TOOLS.find((t) => t.id === id) || TOOLS[0];

@@ -46,13 +46,13 @@ export function createInput(canvas, world, hooks) {
   }
 
   function toolbarToolAt(p) {
-    // Buttons are 76 wide, 52 tall, stacked from y = 88 with a 6 gap.
+    // Buttons are 76 wide, 48 tall, stacked from y = 88 with a 6 gap.
     if (p.x < 16 || p.x > 92) return null;
-    const index = Math.floor((p.y - 88) / 58);
-    if (index < 0 || index >= 12) return null;
-    const top = 88 + index * 58;
-    if (p.y < top || p.y > top + 52) return null;
-    return ['wood', 'stone', 'steel', 'ball', 'balloon', 'rocket', 'rope', 'rod', 'wreck', 'pin', 'hand', 'erase'][index];
+    const index = Math.floor((p.y - 88) / 54);
+    if (index < 0 || index >= 13) return null;
+    const top = 88 + index * 54;
+    if (p.y < top || p.y > top + 48) return null;
+    return ['wood', 'stone', 'steel', 'ball', 'balloon', 'rocket', 'rope', 'rod', 'wreck', 'bomb', 'pin', 'hand', 'erase'][index];
   }
 
   function bodyAt(p, radius) {

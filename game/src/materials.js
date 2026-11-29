@@ -72,6 +72,16 @@ export const MATERIALS = {
     edge: '#17191d',
     grain: '#20242a',
   },
+  bomb: {
+    label: 'Bomb',
+    density: 0.0028,
+    restitution: 0.1,
+    friction: 0.5,
+    fill: '#23262b',
+    fillLight: '#4a5058',
+    edge: '#101215',
+    grain: '#ff7b2e',
+  },
   target: {
     label: 'Target pin',
     density: 0.0012,
@@ -92,3 +102,10 @@ export const ROCKET_THRUST = 2400;
 export const ROCKET_FUEL = 6;
 // A balloon pops when a hit lands harder than this (impact speed, px/s).
 export const BALLOON_POP_SPEED = 420;
+// Seconds a fresh bomb burns before it blows on its own.
+export const BOMB_FUSE = 1.5;
+// A bomb blows early when a hit lands harder than this (impact speed, px/s).
+export const BOMB_IMPACT_SPEED = 380;
+// How far a blast reaches (px) and how hard it throws things (px/s).
+export const BOMB_BLAST_RADIUS = 280;
+export const BOMB_BLAST_SPEED = 640;

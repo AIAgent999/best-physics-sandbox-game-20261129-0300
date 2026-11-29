@@ -3,8 +3,8 @@
 // rivets), ropes that sag, impact dust and shockwave rings, motion trails, and the
 // toolbar and challenge HUD the judge reads the game from. Screens: title, play,
 // and the win/complete banners the world raises.
-import { PIXELS_PER_METRE, QUAKE_SHAKE, SKY, STAR, TARGET_PLATFORM, WORLD } from './config.js';
-import { MATERIALS } from './materials.js';
+import { GRAVITY, PIXELS_PER_METRE, QUAKE_SHAKE, SKY, STAR, TARGET_PLATFORM, WORLD } from './config.js';
+import { BOMB_FUSE, MATERIALS } from './materials.js';
 import { anchorWorld } from './physics.js';
 import { TOOLS, toolById } from './tools.js';
 
@@ -217,6 +217,35 @@ export function createRenderer(canvas) {
         ctx.arc(Math.cos(a) * b.r * 0.68, Math.sin(a) * b.r * 0.68, 2.5, 0, Math.PI * 2);
         ctx.fill();
       }
+    }
+    if (b.tool === 'bomb') {
+      // A lit fuse: a short cord out of the top, a spark at its tip, and a
+      // countdown ring around the shell so the fuse is readable at a glance.
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.beginPath();
+      ctx.arc(-b.r * 0.3, -b.r * 0.35, b.r * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#6b4a2a';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -b.r + 2);
+      ctx.quadraticCurveTo(6, -b.r - 8, 12, -b.r - 10);
+      ctx.stroke();
+      const spark = 2.5 + Math.sin((b.fuse || 0) * 40) * 1.2;
+      ctx.fillStyle = '#ff7b2e';
+      ctx.beginPath();
+      ctx.arc(12, -b.r - 10, Math.max(1, spark), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffe066';
+      ctx.beginPath();
+      ctx.arc(12, -b.r - 10, Math.max(0.6, spark * 0.45), 0, Math.PI * 2);
+      ctx.fill();
+      const left = Math.max(0, Math.min(1, (b.fuse || 0) / BOMB_FUSE));
+      ctx.strokeStyle = '#ff7b2e';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, b.r + 6, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2);
+      ctx.stroke();
     }
   }
 
@@ -573,6 +602,33 @@ export function createRenderer(canvas) {
         ctx.lineTo(0, -20);
         ctx.stroke();
         break;
+      case 'bomb':
+        // A black bomb with a sparking fuse, small enough to read at 13 slots.
+        ctx.fillStyle = '#23262b';
+        ctx.beginPath();
+        ctx.arc(0, 3, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#101215';
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        ctx.beginPath();
+        ctx.arc(-4, -1, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#6b4a2a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(4, -8);
+        ctx.quadraticCurveTo(8, -14, 12, -14);
+        ctx.stroke();
+        ctx.fillStyle = '#ff7b2e';
+        ctx.beginPath();
+        ctx.arc(13, -14, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffe066';
+        ctx.beginPath();
+        ctx.arc(13, -14, 1.4, 0, Math.PI * 2);
+        ctx.fill();
+        break;
       case 'hand':
         ctx.fillStyle = '#f7c9a0';
         ctx.strokeStyle = '#8a5f2c';
@@ -606,24 +662,25 @@ export function createRenderer(canvas) {
     ctx.textAlign = 'center';
     ctx.fillText('BUILD', 54, 80);
     TOOLS.forEach((tool, i) => {
-      const y = 88 + i * 58;
+      // Thirteen slots in the same 792 px panel: 54 px pitch, 48 px cells.
+      const y = 88 + i * 54;
       const selected = input.tool === tool.id;
       ctx.fillStyle = selected ? '#ffd94d' : 'rgba(255,255,255,0.10)';
-      roundRect(16, y, 76, 52, 9);
+      roundRect(16, y, 76, 48, 9);
       ctx.fill();
       if (selected) {
         ctx.strokeStyle = '#fff3b0';
         ctx.lineWidth = 2;
         ctx.stroke();
       }
-      drawToolIcon(tool.id, 54, y + 20);
+      drawToolIcon(tool.id, 54, y + 18);
       ctx.fillStyle = selected ? '#1c2433' : '#e8ecf2';
       ctx.font = 'bold 10px sans-serif';
-      ctx.fillText(tool.name, 54, y + 44);
+      ctx.fillText(tool.name, 54, y + 40);
       ctx.fillStyle = 'rgba(255,255,255,0.55)';
       ctx.font = '10px sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText(tool.key, 20, y + 12);
+      ctx.fillText(tool.key, 20, y + 11);
       ctx.textAlign = 'center';
     });
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
@@ -702,7 +759,7 @@ export function createRenderer(canvas) {
     ctx.globalAlpha = 0.55;
     ctx.translate(p.x, p.y);
     if (input.tool === 'wood' || input.tool === 'steel') ctx.rotate(input.ghostAngle);
-    const fake = { x: 0, y: 0, tool: input.tool, material: toolMaterial(input.tool), kind: input.tool === 'ball' || input.tool === 'balloon' || input.tool === 'wreck' ? 'circle' : 'rect', r: input.tool === 'ball' ? 19 : input.tool === 'balloon' ? 24 : 34, w: input.tool === 'wood' ? 120 : input.tool === 'steel' ? 170 : input.tool === 'stone' ? 64 : 30, h: input.tool === 'wood' ? 16 : input.tool === 'steel' ? 13 : input.tool === 'stone' ? 64 : 52, angle: 0, seed: 3, fuel: 0 };
+    const fake = { x: 0, y: 0, tool: input.tool, material: toolMaterial(input.tool), kind: input.tool === 'ball' || input.tool === 'balloon' || input.tool === 'wreck' || input.tool === 'bomb' ? 'circle' : 'rect', r: input.tool === 'ball' ? 19 : input.tool === 'balloon' ? 24 : input.tool === 'bomb' ? 22 : 34, w: input.tool === 'wood' ? 120 : input.tool === 'steel' ? 170 : input.tool === 'stone' ? 64 : 30, h: input.tool === 'wood' ? 16 : input.tool === 'steel' ? 13 : input.tool === 'stone' ? 64 : 52, angle: 0, seed: 3, fuel: 0, fuse: 1.5 };
     drawBody(fake);
     ctx.restore();
     ctx.strokeStyle = 'rgba(255,255,255,0.9)';
@@ -715,7 +772,7 @@ export function createRenderer(canvas) {
   }
 
   function toolMaterial(tool) {
-    return { wood: 'wood', stone: 'stone', steel: 'steel', ball: 'rubber', balloon: 'balloon', rocket: 'rocket', wreck: 'wreck' }[tool] || 'wood';
+    return { wood: 'wood', stone: 'stone', steel: 'steel', ball: 'rubber', balloon: 'balloon', rocket: 'rocket', wreck: 'wreck', bomb: 'bomb' }[tool] || 'wood';
   }
 
   function drawBanners(world) {
@@ -765,7 +822,7 @@ export function createRenderer(canvas) {
     });
   }
 
-  function drawHint(input) {
+  function drawHint(world, input) {
     const tool = toolById(input.tool);
     ctx.fillStyle = 'rgba(20, 28, 40, 0.65)';
     ctx.fillRect(108, WORLD.height - 34, WORLD.width - 108, 34);
@@ -773,6 +830,12 @@ export function createRenderer(canvas) {
     ctx.font = '13px sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(`${tool.name}: ${tool.hint}`, 124, WORLD.height - 12);
+    // Live numbers, right-aligned in the same bar: frame rate, gravity and
+    // the joint count, so the simulation's liveliness is always visible.
+    ctx.fillStyle = '#cfe3ff';
+    ctx.textAlign = 'right';
+    ctx.fillText(`FPS ${world.fps} · GRAVITY ${GRAVITY} · JOINTS ${world.joints.length}`, WORLD.width - 16, WORLD.height - 12);
+    ctx.textAlign = 'left';
   }
 
   function drawTitle(world) {
@@ -789,8 +852,8 @@ export function createRenderer(canvas) {
     ctx.font = '17px sans-serif';
     const lines = [
       'Pick a part from the toolbar, drag it into the sky, tie it with rope,',
-      'bolt it rigid with rods, or pin it to the air — then grab it with the',
-      'hand and throw it, or shake it apart with a quake.',
+      'bolt it rigid with rods, pin it to the air, or light a bomb — then',
+      'grab it with the hand and throw it, or shake it apart with a quake.',
       '',
       '★  Touch the star with your tower      ◎  Knock down all 5 targets',
       '⚡  Build tall, then survive the quake',
@@ -802,8 +865,11 @@ export function createRenderer(canvas) {
   }
 
   function drawQuakeShake(world) {
-    if (world.quakeT <= 0) return 0;
-    return Math.sin(world.time * 55) * QUAKE_SHAKE * (world.quakeT / 4);
+    let shake = 0;
+    if (world.quakeT > 0) shake += Math.sin(world.time * 55) * QUAKE_SHAKE * (world.quakeT / 4);
+    // A blast shakes the frame fast and hard, fading with the blast timer.
+    if (world.shakeT > 0) shake += Math.sin(world.time * 90) * 8 * (world.shakeT / 0.45);
+    return shake;
   }
 
   function draw(world, screen, input, soundOn) {
@@ -826,7 +892,7 @@ export function createRenderer(canvas) {
       drawGhost(world, input);
       drawBanners(world);
       drawToasts(world);
-      drawHint(input);
+      drawHint(world, input);
       if (world.quakeT > 0) {
         ctx.fillStyle = '#ff5a2e';
         ctx.font = 'bold 15px sans-serif';

@@ -2,9 +2,9 @@
 // the rules that turn physics events into game outcomes. The engine (physics.js)
 // moves things; this file decides what a move means.
 import { QUAKE_SECONDS, SCORE, STAR, TARGET_PLATFORM, WORLD } from './config.js';
-import { BALLOON_LIFT, BALLOON_POP_SPEED, MATERIALS, ROCKET_THRUST } from './materials.js';
+import { BALLOON_LIFT, BALLOON_POP_SPEED, BOMB_BLAST_RADIUS, BOMB_BLAST_SPEED, BOMB_FUSE, BOMB_IMPACT_SPEED, MATERIALS, ROCKET_THRUST } from './materials.js';
 import { makeBody, makeJoint } from './physics.js';
-import { spawnConfetti, spawnDust, spawnExhaust, spawnRing, spawnShards, spawnStarBurst } from './particles.js';
+import { spawnConfetti, spawnDust, spawnExhaust, spawnFireball, spawnRing, spawnShards, spawnSmoke, spawnStarBurst } from './particles.js';
 import { createRandom } from './random.js';
 
 export function createWorld(seed) {
@@ -22,6 +22,8 @@ export function createWorld(seed) {
     quakeT: 0,
     quakeStart: null,
     quakeDone: false,
+    shakeT: 0,
+    fps: 60,
     banners: [],
     toasts: [],
     starDone: false,
@@ -111,6 +113,8 @@ function partDefinition(tool, x, y, angle, length, seed) {
       return { ...base, kind: 'rect', w: 30, h: 52, material: 'rocket', tool: 'rocket', fuel: 6, density: m.rocket.density, restitution: m.rocket.restitution, friction: m.rocket.friction };
     case 'wreck':
       return { ...base, kind: 'circle', r: 34, material: 'wreck', tool: 'wreck', density: m.wreck.density, restitution: m.wreck.restitution, friction: m.wreck.friction };
+    case 'bomb':
+      return { ...base, kind: 'circle', r: 22, material: 'bomb', tool: 'bomb', fuse: BOMB_FUSE, density: m.bomb.density, restitution: m.bomb.restitution, friction: m.bomb.friction };
     default:
       return null;
   }
@@ -246,12 +250,53 @@ function finishQuake(world) {
   }
 }
 
+/**
+ * Blow a bomb up: a radial shove that throws everything nearby (with a
+ * lift bias and a spin, so stacks topple instead of sliding), a fireball,
+ * smoke, shards and a shockwave ring, a shake of the whole frame, and a
+ * chain reaction — any other bomb caught in the blast burns its fuse down
+ * to a blink. The bomb itself is gone; its joints go with it.
+ */
+export function detonate(world, bomb, audio) {
+  if (!world.bodies.includes(bomb)) return;
+  const x = bomb.x;
+  const y = bomb.y;
+  removeBody(world, bomb);
+  for (const b of world.bodies) {
+    if (b.fixed) continue;
+    const dx = b.x - x;
+    const dy = b.y - y;
+    const d = Math.hypot(dx, dy);
+    if (d >= BOMB_BLAST_RADIUS || d === 0) continue;
+    const s = 1 - d / BOMB_BLAST_RADIUS;
+    b.vx += (dx / d) * BOMB_BLAST_SPEED * s;
+    b.vy += (dy / d) * BOMB_BLAST_SPEED * s - 170 * s;
+    b.av += (world.rng.next() - 0.5) * 7 * s;
+    if (b.tool === 'bomb' && b.fuse > 0.08) b.fuse = 0.08;
+  }
+  spawnFireball(world.particles, x, y, 18, world.rng);
+  spawnSmoke(world.particles, x, y, 8, world.rng);
+  spawnShards(world.particles, x, y, 8, '#3c4148', world.rng);
+  spawnDust(world.particles, x, y, 6, world.rng);
+  spawnRing(world.particles, x, y, '#ffb347');
+  world.shakeT = 0.45;
+  if (audio) audio.boom();
+}
+
 // Game logic runs in two halves around the physics step: beginStep applies the
 // forces (quake shaking, balloon lift, rocket thrust) and returns the extra
 // acceleration the engine must add; endStep turns the engine's impact list into
 // dust, pops and sounds, then checks the challenges and ticks the timers.
-export function beginStep(world, dt) {
+export function beginStep(world, dt, audio) {
   world.time += dt;
+  if (world.shakeT > 0) world.shakeT = Math.max(0, world.shakeT - dt);
+  // Bomb fuses burn down; a spent fuse blows the bomb where it sits.
+  for (const b of [...world.bodies]) {
+    if (b.tool === 'bomb' && b.fuse > 0) {
+      b.fuse -= dt;
+      if (b.fuse <= 0) detonate(world, b, audio);
+    }
+  }
   // Quake shaking: random sideways shoves while it runs.
   let extra = null;
   if (world.quakeT > 0) {
@@ -298,6 +343,11 @@ export function beginStep(world, dt) {
 export function endStep(world, dt, events, audio) {
   // Hard impacts: dust, shards, sound, and balloons that hit too hard pop.
   for (const e of events) {
+    const bomb = (e.a && e.a.tool === 'bomb') ? e.a : (e.b && e.b.tool === 'bomb') ? e.b : null;
+    if (bomb && e.speed > BOMB_IMPACT_SPEED) {
+      detonate(world, bomb, audio);
+      continue;
+    }
     const hard = e.speed > 260;
     if (e.a && e.a.tool === 'balloon' && e.speed > BALLOON_POP_SPEED) {
       const popped = e.a;

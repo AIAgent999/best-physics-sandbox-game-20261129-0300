@@ -37,7 +37,7 @@ function announce(message) {
 
 /** One fixed step of everything: forces, then physics, then impacts and rules. */
 function advance(dt, input) {
-  const extra = beginStep(world, dt);
+  const extra = beginStep(world, dt, audio);
   const events = stepPhysics(world, dt, input ? input.grab : null, extra);
   endStep(world, dt, events, audio);
   stepParticles(world.particles, dt);
@@ -45,7 +45,7 @@ function advance(dt, input) {
 
 function runShot(name) {
   const scene = stageShot(name, world, (dt) => {
-    const extra = beginStep(world, dt);
+    const extra = beginStep(world, dt, null);
     const events = stepPhysics(world, dt, null, extra);
     endStep(world, dt, events, null);
     stepParticles(world.particles, dt);
@@ -99,6 +99,7 @@ function runGame() {
   let screen = SCREEN_TITLE;
   let accumulator = 0;
   let last = performance.now();
+  let fpsAvg = 1 / 60;
 
   canvas.addEventListener('pointerdown', () => {
     audio.unlock();
@@ -110,6 +111,11 @@ function runGame() {
 
   function frame(now) {
     requestAnimationFrame(frame);
+    // Frame-rate readout for the HUD: an exponential average of the real
+    // frame time, so the number a player sees is the game they are in.
+    const frameDt = Math.min(0.25, Math.max(0.001, (now - last) / 1000));
+    fpsAvg = fpsAvg * 0.9 + frameDt * 0.1;
+    world.fps = Math.max(1, Math.round(1 / fpsAvg));
     accumulator += Math.min((now - last) / 1000, MAX_FRAME);
     last = now;
     while (accumulator >= STEP && screen === SCREEN_PLAY) {

@@ -97,6 +97,14 @@ export function createAudio() {
     noiseBurst(ctx, 0.5, 900, 0.18);
   };
 
+  /** A bomb going off: a low thump with a pitch drop underneath it. */
+  audio.boom = () => {
+    const ctx = ensure();
+    if (!ctx) return;
+    noiseBurst(ctx, 0.5, 420, 0.6);
+    tone(120, 0.4, 'sine', 0.4, 38);
+  };
+
   /** The win arpeggio: star reached, targets cleared, quake survived. */
   audio.chime = () => {
     const ctx = ensure();

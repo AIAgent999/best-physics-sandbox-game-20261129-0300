@@ -34,6 +34,7 @@ export function makeBody(def) {
     fixed: !!def.fixed,
     seed: def.seed || 0,
     fuel: def.fuel || 0,
+    fuse: def.fuse || 0,
     flying: false,
     trail: [],
     trailClock: 0,
