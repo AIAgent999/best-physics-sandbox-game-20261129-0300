@@ -4,7 +4,7 @@
 // one where clicked; the hand grabs a body with a spring and flicks it on release;
 // the rope tool ties the two bodies you click, in order.
 import { WORLD } from './config.js';
-import { connectBodies, removeBody, spawnPart, startQuake, togglePin } from './world.js';
+import { addPond, connectBodies, removeBody, removePond, spawnPart, startQuake, togglePin } from './world.js';
 import { SPAWN_TOOLS, toolById, toolByKey } from './tools.js';
 
 const TOOLBAR_RIGHT = 108;
@@ -46,13 +46,20 @@ export function createInput(canvas, world, hooks) {
   }
 
   function toolbarToolAt(p) {
-    // Buttons are 76 wide, 48 tall, stacked from y = 88 with a 6 gap.
+    // Buttons are 76 wide, 44 tall, stacked from y = 88 with a 6 gap.
     if (p.x < 16 || p.x > 92) return null;
-    const index = Math.floor((p.y - 88) / 54);
-    if (index < 0 || index >= 13) return null;
-    const top = 88 + index * 54;
-    if (p.y < top || p.y > top + 48) return null;
-    return ['wood', 'stone', 'steel', 'ball', 'balloon', 'rocket', 'rope', 'rod', 'wreck', 'bomb', 'pin', 'hand', 'erase'][index];
+    const index = Math.floor((p.y - 88) / 50);
+    if (index < 0 || index >= 14) return null;
+    const top = 88 + index * 50;
+    if (p.y < top || p.y > top + 44) return null;
+    return ['wood', 'stone', 'steel', 'ball', 'balloon', 'rocket', 'rope', 'rod', 'wreck', 'bomb', 'pond', 'pin', 'hand', 'erase'][index];
+  }
+
+  function pondAt(p) {
+    for (const pond of world.ponds) {
+      if (p.x >= pond.x - 6 && p.x <= pond.x + pond.w + 6 && p.y >= pond.y - 6 && p.y <= pond.y + pond.h + 6) return pond;
+    }
+    return null;
   }
 
   function bodyAt(p, radius) {
@@ -136,6 +143,10 @@ export function createInput(canvas, world, hooks) {
     if (input.tool === 'erase') {
       const b = bodyAt(p, 60);
       if (b && b.tool !== 'target') removeBody(world, b);
+      else {
+        const pond = pondAt(p);
+        if (pond) removePond(world, pond);
+      }
       return;
     }
     if (input.tool === 'pin') {
@@ -155,6 +166,10 @@ export function createInput(canvas, world, hooks) {
       const local = localPoint(b, p);
       connectBodies(world, input.ropeFirst, input.ropeFirstPoint.x, input.ropeFirstPoint.y, b, local.x, local.y, input.linkType);
       input.ropeFirst = null;
+      return;
+    }
+    if (input.tool === 'pond') {
+      if (addPond(world, p.x) && hooks.onPlace) hooks.onPlace();
       return;
     }
     if (SPAWN_TOOLS.has(input.tool)) {

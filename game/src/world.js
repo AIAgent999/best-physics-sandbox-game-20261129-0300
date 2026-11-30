@@ -1,10 +1,10 @@
 // The world: the bodies and joints in play, the score, the three challenges and
 // the rules that turn physics events into game outcomes. The engine (physics.js)
 // moves things; this file decides what a move means.
-import { QUAKE_SECONDS, SCORE, STAR, TARGET_PLATFORM, WORLD } from './config.js';
-import { BALLOON_LIFT, BALLOON_POP_SPEED, BOMB_BLAST_RADIUS, BOMB_BLAST_SPEED, BOMB_FUSE, BOMB_IMPACT_SPEED, MATERIALS, ROCKET_THRUST } from './materials.js';
+import { GRAVITY, QUAKE_SECONDS, SCORE, STAR, TARGET_PLATFORM, WORLD } from './config.js';
+import { BALLOON_LIFT, BALLOON_POP_SPEED, BOMB_BLAST_RADIUS, BOMB_BLAST_SPEED, BOMB_FUSE, BOMB_IMPACT_SPEED, MATERIALS, POND_H, POND_W, ROCKET_THRUST, SPLASH_SPEED, WATER_DENSITY, WATER_DRAG } from './materials.js';
 import { makeBody, makeJoint } from './physics.js';
-import { spawnConfetti, spawnDust, spawnExhaust, spawnFireball, spawnRing, spawnShards, spawnSmoke, spawnStarBurst } from './particles.js';
+import { spawnConfetti, spawnDust, spawnExhaust, spawnFireball, spawnRing, spawnShards, spawnSmoke, spawnSplash, spawnStarBurst } from './particles.js';
 import { createRandom } from './random.js';
 
 export function createWorld(seed) {
@@ -15,6 +15,7 @@ export function createWorld(seed) {
     time: 0,
     bodies: [],
     joints: [],
+    ponds: [],
     particles: [],
     score: 0,
     partsPlaced: 0,
@@ -124,6 +125,37 @@ function partDefinition(tool, x, y, angle, length, seed) {
 export function removeBody(world, body) {
   world.bodies = world.bodies.filter((b) => b !== body);
   world.joints = world.joints.filter((j) => j.a !== body && j.b !== body);
+}
+
+/**
+ * Dig a pond where the player clicked: a still pool on the ground, at most
+ * two in the world. The centre is clamped so a pond never covers the toolbar
+ * on the left or the target platform on the right (pins standing in water
+ * would read as broken). Returns the pond, or null at the cap.
+ */
+export function addPond(world, x) {
+  if (world.ponds.length >= 2) {
+    toast(world, 'Pond limit reached — erase a pond first');
+    return null;
+  }
+  const cx = Math.max(108 + POND_W / 2, Math.min(TARGET_PLATFORM.x - 10 - POND_W / 2, x));
+  const pond = { x: cx - POND_W / 2, y: WORLD.groundY - POND_H, w: POND_W, h: POND_H };
+  world.ponds.push(pond);
+  world.score += SCORE.place;
+  return pond;
+}
+
+/** Remove a pond (the erase tool, or clearing the world). */
+export function removePond(world, pond) {
+  world.ponds = world.ponds.filter((p) => p !== pond);
+}
+
+/** The bottom edge of a body, like bodyTop above it. */
+export function bodyBottom(b) {
+  if (b.kind === 'circle') return b.y + b.r;
+  const c = Math.abs(Math.cos(b.angle));
+  const s = Math.abs(Math.sin(b.angle));
+  return b.y + ((b.h / 2) * c + (b.w / 2) * s);
 }
 
 /** Tie two bodies with a rope (or a rod) between the two clicked points. */
@@ -341,6 +373,39 @@ export function beginStep(world, dt, audio) {
 }
 
 export function endStep(world, dt, events, audio) {
+  // Water: anything in a pond floats or sinks by its density against the
+  // water's, drags through it, and splashes when it plunges in. This runs
+  // after the physics step on purpose: gravity has already been added, so
+  // the drag damps the real velocity and a floating body settles at rest
+  // instead of drifting down. The net fall is g * (1 - water/body *
+  // submerged). Targets are pinned to their platform by the challenge,
+  // so the water leaves them alone.
+  for (const b of world.bodies) {
+    if (b.fixed || b.tool === 'target') { b.wet = 0; continue; }
+    let frac = 0;
+    let surface = 0;
+    for (const pond of world.ponds) {
+      if (b.x < pond.x - 10 || b.x > pond.x + pond.w + 10) continue;
+      const top = bodyTop(b);
+      const bottom = bodyBottom(b);
+      if (bottom <= pond.y) continue;
+      // Fraction of the body below the surface: 0 at first touch, 1 fully under.
+      const f = Math.max(0, Math.min(1, (bottom - pond.y) / (bottom - top)));
+      if (f > frac) { frac = f; surface = pond.y; }
+    }
+    if (frac === 0) { b.wet = 0; continue; }
+    const lift = Math.min(WATER_DENSITY / b.density, 4) * frac;
+    b.vy -= GRAVITY * lift * dt;
+    const drag = 1 - WATER_DRAG * frac * dt;
+    b.vx *= drag;
+    b.vy *= drag;
+    b.av *= 1 - 2.5 * frac * dt;
+    if (b.wet < 0.25 && frac >= 0.25 && b.vy > SPLASH_SPEED) {
+      spawnSplash(world.particles, b.x, surface, 12, world.rng);
+      if (audio) audio.splash();
+    }
+    b.wet = frac;
+  }
   // Hard impacts: dust, shards, sound, and balloons that hit too hard pop.
   for (const e of events) {
     const bomb = (e.a && e.a.tool === 'bomb') ? e.a : (e.b && e.b.tool === 'bomb') ? e.b : null;

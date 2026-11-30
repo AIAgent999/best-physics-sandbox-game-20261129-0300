@@ -77,6 +77,7 @@ function runGame() {
         if (b.tool !== 'target') removeBody(world, b);
       }
       world.joints = [];
+      world.ponds = [];
       world.score = 0;
       world.partsPlaced = 0;
       world.starDone = false;

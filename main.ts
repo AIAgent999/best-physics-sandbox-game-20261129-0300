@@ -6,9 +6,9 @@
 //
 // The game itself is plain static files under game/ (a hand-written 2D physics
 // sandbox: build towers from wood, stone and steel, bolt parts with rigid rods,
-// pin them to the sky, tie them with rope, launch rockets and balloons, knock
-// down the targets, touch the star, survive the quake), and screenshots/ holds
-// 3 or 4 renders of that game in a browser.
+// pin them to the sky, tie them with rope, dig ponds to float on, launch rockets
+// and balloons, knock down the targets, touch the star, survive the quake), and
+// screenshots/ holds 3 or 4 renders of that game in a browser.
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';

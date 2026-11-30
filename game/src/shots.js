@@ -6,7 +6,7 @@
 import { STAR, STEP, WORLD } from './config.js';
 import { MATERIALS } from './materials.js';
 import { makeBody } from './physics.js';
-import { banner, connectBodies, spawnPart } from './world.js';
+import { addPond, banner, connectBodies, spawnPart } from './world.js';
 import { SCREEN_PLAY } from './render.js';
 import { spawnConfetti, spawnStarBurst } from './particles.js';
 
@@ -112,6 +112,7 @@ function flyer(world, x, y, angle, withBalloon) {
 export function stageShot(name, world, advance) {
   world.bodies = world.bodies.filter((b) => b.tool === 'target');
   world.joints = [];
+  world.ponds = [];
   world.particles = [];
   world.banners = [];
   world.score = 0;
@@ -190,23 +191,37 @@ export function stageShot(name, world, advance) {
   // Cover: the whole game in one frame. A cross-braced truss tower of stone,
   // wood and steel left of centre, a bomb with its fuse burning on the tower's
   // footing, a wrecking ball pinned to the sky and swinging beside it (kept
-  // clear of the tower, so the tower stands straight), a rocket flyer climbing
-  // in open sky on the right with flame, a balloon rising toward the star,
-  // and balls arcing with trails.
+  // clear of the tower, so the tower stands straight), a pond on the right
+  // with a wood raft floating on it (a balloon roped to the raft) and a stone
+  // block plunging in with a splash, a rocket flyer climbing out of the
+  // pond's edge with flame, a balloon rising toward the star, and balls
+  // arcing with trails.
   trussTower(world, 520, WORLD.groundY - 20, 3);
   const wreck = spawnPart(world, 'wreck', 280, 440, 0, 0);
   connectBodies(world, null, 280, 160, wreck, 0, 0, 'pin');
   wreck.vx = 150;
   spawnPart(world, 'bomb', 412, 654, 0, 0);
-  flyer(world, 880, 600, -0.1);
+  addPond(world, 830);
+  const raft = spawnPart(world, 'wood', 900, 600, 0, 200);
+  const raftBalloon = spawnPart(world, 'balloon', 900, 500, 0, 0);
+  connectBodies(world, raftBalloon, 0, 26, raft, 0, -8, 'rope');
+  // Dropped from rest high above the pond, the stone reaches the surface
+  // near the end of the staged steps, so the frame catches the splash.
+  // Its fall line (x 690) clears the tower footing on the left and the
+  // raft on the right; the flyer climbs clear of both on the far right.
+  spawnPart(world, 'stone', 690, 292, 0, 0);
+  flyer(world, 1080, 580, -0.1);
   const balloon = spawnPart(world, 'balloon', 780, 420, 0, 0);
   balloon.vy = -20;
   const ball = spawnPart(world, 'ball', 200, 300, 0, 0);
   ball.vx = 300;
   ball.vy = -200;
   const ball2 = spawnPart(world, 'ball', 1150, 260, 0, 0);
-  ball2.vx = -320;
-  ball2.vy = -140;
+  // Arcs down into the open water left of the raft (x ~750), clear of the
+  // raft's balloon: it must not clip the balloon on the way in, or the
+  // balloon pops and the raft loses its lift.
+  ball2.vx = -420;
+  ball2.vy = -100;
   world.rocketRideDone = true;
   for (let i = 0; i < 60; i += 1) advance(STEP);
   return { screen: SCREEN_PLAY, tool: 'wood' };

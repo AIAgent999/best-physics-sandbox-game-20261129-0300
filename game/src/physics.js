@@ -35,6 +35,9 @@ export function makeBody(def) {
     seed: def.seed || 0,
     fuel: def.fuel || 0,
     fuse: def.fuse || 0,
+    // How much of the body was under water last step (0..1): the world
+    // watches it cross a threshold to know when a splash happened.
+    wet: 0,
     flying: false,
     trail: [],
     trailClock: 0,

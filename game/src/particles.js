@@ -95,6 +95,20 @@ export function spawnConfetti(list, x, y, count, rng) {
   }
 }
 
+/** A splash where a body plunges into a pond: pale droplets arcing up and a ring on the surface. */
+export function spawnSplash(list, x, y, count, rng) {
+  for (let i = 0; i < count; i += 1) {
+    const a = rng.range(-Math.PI, 0);
+    const sp = rng.range(90, 320);
+    push(list, {
+      kind: 'shard', x: x + rng.range(-8, 8), y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 140,
+      life: rng.range(0.35, 0.7), maxLife: 0.7, size: rng.range(3, 7),
+      color: rng.pick(['#bfe6ff', '#e8f6ff', '#7ec8f7']), rot: rng.range(0, Math.PI * 2), vr: rng.range(-9, 9),
+    });
+  }
+  spawnRing(list, x, y, 'rgba(255,255,255,0.9)');
+}
+
 export function spawnStarBurst(list, x, y, rng) {
   for (let i = 0; i < 26; i += 1) {
     const a = (i / 26) * Math.PI * 2;
