@@ -135,6 +135,35 @@ export function createRenderer(canvas) {
     ctx.fillText('REACH THE STAR', STAR.x, STAR.y + r + 20);
   }
 
+  function drawWaterBack(world) {
+    for (const pond of world.ponds) {
+      const g = ctx.createLinearGradient(0, pond.y, 0, pond.y + pond.h);
+      g.addColorStop(0, 'rgba(56, 150, 210, 0.62)');
+      g.addColorStop(1, 'rgba(20, 90, 160, 0.7)');
+      ctx.fillStyle = g;
+      ctx.fillRect(pond.x, pond.y, pond.w, pond.h);
+      ctx.fillStyle = 'rgba(255,255,255,0.14)';
+      for (let i = 0; i < 3; i += 1) {
+        const yy = pond.y + 26 + i * 28 + Math.sin(world.time * 1.4 + i * 2.1) * 3;
+        ctx.fillRect(pond.x + 18 + i * 40, yy, 90 - i * 18, 3);
+      }
+    }
+  }
+
+  function drawWaterSurface(world) {
+    for (const pond of world.ponds) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      for (let x = pond.x; x <= pond.x + pond.w; x += 12) {
+        const y = pond.y + Math.sin(world.time * 2.2 + x * 0.045) * 2.5;
+        if (x === pond.x) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  }
+
   function drawTargetPlatform(world) {
     const p = TARGET_PLATFORM;
     ctx.fillStyle = '#8a6a44';
@@ -571,6 +600,22 @@ export function createRenderer(canvas) {
           ctx.fill();
         }
         break;
+      case 'pond': {
+        // A little pool: blue water with a white wave on top.
+        ctx.fillStyle = '#42a5e0';
+        ctx.strokeStyle = '#1864aa';
+        roundRect(-20, -8, 40, 16, 5);
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-14, -1);
+        ctx.quadraticCurveTo(-7, -6, 0, -1);
+        ctx.quadraticCurveTo(7, 4, 14, -1);
+        ctx.stroke();
+        break;
+      }
       case 'pin':
         // A thumbtack: a gold ring nailed into the sky, pin pointing down.
         ctx.strokeStyle = '#ffd94d';
@@ -655,37 +700,37 @@ export function createRenderer(canvas) {
 
   function drawToolbar(input) {
     ctx.fillStyle = 'rgba(20, 28, 40, 0.82)';
-    roundRect(8, 64, 92, 728, 12);
+    roundRect(8, 64, 92, 736, 12);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 12px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('BUILD', 54, 80);
     TOOLS.forEach((tool, i) => {
-      // Thirteen slots in the same 792 px panel: 54 px pitch, 48 px cells.
-      const y = 88 + i * 54;
+      // Fourteen slots in the same panel: 50 px pitch, 44 px cells.
+      const y = 88 + i * 50;
       const selected = input.tool === tool.id;
       ctx.fillStyle = selected ? '#ffd94d' : 'rgba(255,255,255,0.10)';
-      roundRect(16, y, 76, 48, 9);
+      roundRect(16, y, 76, 44, 9);
       ctx.fill();
       if (selected) {
         ctx.strokeStyle = '#fff3b0';
         ctx.lineWidth = 2;
         ctx.stroke();
       }
-      drawToolIcon(tool.id, 54, y + 18);
+      drawToolIcon(tool.id, 54, y + 16);
       ctx.fillStyle = selected ? '#1c2433' : '#e8ecf2';
       ctx.font = 'bold 10px sans-serif';
-      ctx.fillText(tool.name, 54, y + 40);
+      ctx.fillText(tool.name, 54, y + 36);
       ctx.fillStyle = 'rgba(255,255,255,0.55)';
       ctx.font = '10px sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText(tool.key, 20, y + 11);
+      ctx.fillText(tool.key, 20, y + 10);
       ctx.textAlign = 'center';
     });
     ctx.fillStyle = 'rgba(255,255,255,0.75)';
     ctx.font = '10px sans-serif';
-    ctx.fillText('R rotate · Q quake', 54, 788);
+    ctx.fillText('R rotate · Q quake', 54, 794);
   }
 
   function drawHud(world, input, soundOn) {
@@ -755,6 +800,23 @@ export function createRenderer(canvas) {
       return;
     }
     if (input.tool === 'hand' || input.tool === 'erase' || input.tool === 'rope' || input.tool === 'rod' || input.tool === 'pin') return;
+    if (input.tool === 'pond') {
+      // The ghost shows exactly where the pond will land: centred on the
+      // pointer, clamped off the toolbar and the target platform, bottom
+      // on the ground.
+      const cx = Math.max(108 + 170, Math.min(1010 - 10 - 170, p.x));
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = '#42a5e0';
+      ctx.fillRect(cx - 170, WORLD.groundY - 110, 340, 110);
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+      ctx.strokeRect(cx - 170, WORLD.groundY - 110, 340, 110);
+      ctx.setLineDash([]);
+      return;
+    }
     ctx.save();
     ctx.globalAlpha = 0.55;
     ctx.translate(p.x, p.y);
@@ -852,8 +914,9 @@ export function createRenderer(canvas) {
     ctx.font = '17px sans-serif';
     const lines = [
       'Pick a part from the toolbar, drag it into the sky, tie it with rope,',
-      'bolt it rigid with rods, pin it to the air, or light a bomb — then',
-      'grab it with the hand and throw it, or shake it apart with a quake.',
+      'bolt it rigid with rods, pin it to the air, dig a pond to float on,',
+      'or light a bomb — then grab it with the hand and throw it,',
+      'or shake it apart with a quake.',
       '',
       '★  Touch the star with your tower      ◎  Knock down all 5 targets',
       '⚡  Build tall, then survive the quake',
@@ -880,10 +943,12 @@ export function createRenderer(canvas) {
     drawSky(world);
     drawGround(world);
     drawTargetPlatform(world);
+    drawWaterBack(world);
     drawStar(world);
     drawTrails(world);
     drawJoints(world);
     for (const b of world.bodies) drawBody(b);
+    drawWaterSurface(world);
     drawParticles(world);
     ctx.restore();
     drawToolbar(input);

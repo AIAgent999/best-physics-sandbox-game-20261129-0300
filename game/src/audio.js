@@ -97,6 +97,14 @@ export function createAudio() {
     noiseBurst(ctx, 0.5, 900, 0.18);
   };
 
+  /** A splash: bright filtered noise, like a stone hitting water. */
+  audio.splash = () => {
+    const ctx = ensure();
+    if (!ctx) return;
+    noiseBurst(ctx, 0.25, 1800, 0.3);
+    tone(300, 0.18, 'sine', 0.1, 120);
+  };
+
   /** A bomb going off: a low thump with a pitch drop underneath it. */
   audio.boom = () => {
     const ctx = ensure();

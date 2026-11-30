@@ -109,3 +109,17 @@ export const BOMB_IMPACT_SPEED = 380;
 // How far a blast reaches (px) and how hard it throws things (px/s).
 export const BOMB_BLAST_RADIUS = 280;
 export const BOMB_BLAST_SPEED = 640;
+
+// Water: a pond is a still pool a player digs on the ground, and anything
+// that falls in floats or sinks by its density against the water's. Wood
+// (0.0016) and rubber (0.002) float, stone (0.0042) and steel (0.005) sink.
+export const WATER_DENSITY = 0.0022;
+// A fresh pond is this wide and this deep (px); its bottom sits on the ground.
+export const POND_W = 340;
+export const POND_H = 110;
+// Extra linear drag inside water, per second of submersion (1/s): strong
+// enough that a floating plank settles instead of bobbing for seconds.
+export const WATER_DRAG = 4;
+// A body counts as splashing in when it crosses a quarter submerged faster
+// than this (px/s).
+export const SPLASH_SPEED = 200;
